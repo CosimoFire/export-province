@@ -1,6 +1,6 @@
 # Export delle province per settore – Radar QN
 
-Cartogramma di Dorling delle province (cerchi proporzionali alla quota sull'export italiano del primo semestre 2026, vicini alla posizione reale); toccando un cerchio si apre la treemap dei settori (area = peso sull'export 2026, colore = variazione sul primo semestre 2025). Legende continue.
+Cartogramma di Dorling delle province (area = quota sull'export italiano del primo semestre 2026, colore = variazione sul primo semestre 2025); toccando un cerchio si apre la treemap dei settori con la stessa scala di colore. Legenda continua unica in alto.
 
 - Dataviz: https://cosimofire.github.io/export-province/mappa/
 - Indice con snippet per il CMS: https://cosimofire.github.io/export-province/

@@ -37,7 +37,9 @@
 .tm .t-dk { fill: #1a1a1a; }
 .tm .t-lt { fill: #ffffff; }
 .r-note a { color: inherit; }
-.ckey { margin: 0 0 12px; }
+.keyrow { margin-top: 20px; }
+.k-head { font-size: 12px; font-weight: 600; color: var(--ink); margin: 0 0 6px; }
+.ckey { margin: 0; }
 .ckey svg { display: block; overflow: visible; }
 .ckey text { font: 11px var(--sans); fill: var(--ink-2); font-variant-numeric: tabular-nums; }
 .ckey .tk { stroke: var(--ink-2); stroke-width: .75; }
@@ -55,20 +57,19 @@
     <div><button id="it" aria-pressed="true">Italia</button></div>
   </div>
 
+  <div class="keyrow"><p class="k-head">Variazione sul 1° semestre 2025, nel cartogramma e nella treemap</p><div class="ckey" id="key"></div></div>
   <div class="duo" id="duo">
     <div id="mapbox">
       <p class="p-head">Peso sull'export italiano</p>
-      <p class="p-sub">Cerchi proporzionali alla quota in %, 1° sem. 2026</p>
-      <div class="ckey" id="key-map"></div>
+      <p class="p-sub">Area: quota in %, 1° sem. 2026. Colore: variazione</p>
     </div>
     <div id="tmbox">
       <p class="p-head" id="tm-head"></p>
       <p class="p-sub" id="tm-sub"></p>
-      <div class="ckey" id="key"></div>
     </div>
   </div>
 
-  <p class="r-note">Nel cartogramma ogni cerchio è una provincia, spostato il meno possibile dalla sua posizione reale: l'area e il colore sono proporzionali alla quota sull'export italiano del primo semestre 2026 (numero nel cerchio, in %). Le province più piccole hanno un cerchio di dimensione minima. Toccando un cerchio si apre la composizione per settore. Nella treemap ogni rettangolo è un settore: l'area è il peso sull'export del primo semestre 2026, il colore la variazione rispetto allo stesso periodo del 2025 (oltre ±50% il colore resta quello dell'estremo; n.c. = non confrontabile o flusso nuovo). Settori: sottosezioni Ateco 2007 (nomi abbreviati). Dati provvisori, non destagionalizzati. Il dato Italia comprende l'export non attribuito a una provincia. In Sardegna il nuovo assetto delle province parte dal 2026 e non ha un confronto con il 2025.</p>
+  <p class="r-note">Nel cartogramma ogni cerchio è una provincia, spostato il meno possibile dalla sua posizione reale: l'area è proporzionale alla quota sull'export italiano del primo semestre 2026 (numero nel cerchio, in %), il colore indica la variazione dell'export della provincia rispetto al primo semestre 2025. Le province più piccole hanno un cerchio di dimensione minima. Toccando un cerchio si apre la composizione per settore. Nella treemap ogni rettangolo è un settore: l'area è il peso sull'export del primo semestre 2026, il colore la variazione rispetto allo stesso periodo del 2025 (oltre ±50% il colore resta quello dell'estremo; n.c. = non confrontabile o flusso nuovo). Settori: sottosezioni Ateco 2007 (nomi abbreviati). Dati provvisori, non destagionalizzati. Il dato Italia comprende l'export non attribuito a una provincia. In Sardegna il nuovo assetto delle province parte dal 2026 e non ha un confronto con il 2025.</p>
   <p class="r-note">Dati Istat, <a href="https://esploradati.istat.it/coeweb/databrowser/" target="_blank" rel="noopener">Statistiche del commercio estero</a>; province al 1° gennaio 2026. <a href="../data/export_settori_province_1sem.csv" download>Scarica i dati</a>.</p>
 
   <footer class="r-foot"><span>Fonte: Istat</span><span>Elaborazione Radar – QN</span></footer>
@@ -83,12 +84,12 @@
     light: { blue: ["#132856", "#1354d9", "#3f8bed", "#76b7f7", "#b3dcfd"], red: ["#440909", "#a21014", "#e63633", "#ff7f7b", "#ffc0c0"], grey: ["#333536", "#616467", "#8a8e91", "#b1b4b8", "#d7d8da"] },
     dark: { blue: ["#b3dcfd", "#76b7f7", "#3f8bed", "#1354d9", "#133a8a"], red: ["#ffc0c0", "#ff7f7b", "#e63633", "#a21014", "#5c1212"], grey: ["#d7d8da", "#b1b4b8", "#8a8e91", "#616467", "#3f4245"] }
   };
-  var VMAX = 0.5, QMIN = 0.001, QMAX = 0.1;
+  var VMAX = 0.5, VMID = 0.15, QMIN = 0.001, QMAX = 0.1;
   var vScale, qScale, NC;
   function setScales() {
     var t = PAL[document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"];
     NC = t.grey[2];
-    vScale = d3.scaleLinear().domain([-VMAX, -VMAX / 2, 0, VMAX / 2, VMAX]).range([t.red[1], t.red[3], t.grey[4], t.blue[3], t.blue[1]]).interpolate(d3.interpolateLab).clamp(true);
+    vScale = d3.scaleLinear().domain([-VMAX, -VMID, 0, VMID, VMAX]).range([t.red[1], t.red[3], t.grey[4], t.blue[3], t.blue[1]]).interpolate(d3.interpolateLab).clamp(true);
     var qs = d3.scaleLog().domain([QMIN, QMAX]).range([0, 1]).clamp(true);
     var qi = d3.piecewise(d3.interpolateLab, t.blue.slice().reverse());
     qScale = function (q) { return qi(qs(Math.max(q, QMIN))); };
@@ -144,11 +145,9 @@
         .attr("transform", "translate(" + (bw + 16) + ",0)").select("rect").style("fill", NC);
     }
     function drawKeys() {
-      var qs = d3.scaleLog().domain([QMIN, QMAX]).range([0, 1]);
-      ckey("key-map", mapbox.getBoundingClientRect().width, function (t) { return qScale(qs.invert(t)); },
-        [[0, "0,1% e meno"], [qs(0.01), "1%"], [qs(0.05), "5%"], [1, "10%"]]);
-      ckey("key", tmbox.getBoundingClientRect().width, function (t) { return vScale(-VMAX + t * 2 * VMAX); },
-        [[0, "−50%"], [0.25, "−25%"], [0.5, "0"], [0.75, "+25%"], [1, "+50%"]], true);
+      var kx = d3.scaleLinear().domain([-VMAX, -VMID, 0, VMID, VMAX]).range([0, 0.25, 0.5, 0.75, 1]);
+      ckey("key", duo.getBoundingClientRect().width, function (t) { return vScale(kx.invert(t)); },
+        [[0, "−50%"], [0.25, "−15%"], [0.5, "0"], [0.75, "+15%"], [1, "+50%"]], true);
     }
 
     var sel = "ITTOT", W = 0, phase0 = "pre";
@@ -192,7 +191,7 @@
     function drawMap() {
       var mw = mapbox.getBoundingClientRect().width, k = mw / (BX1 - BX0), mh = Math.round((BY1 - BY0) * k);
       msvg.attr("width", mw).attr("height", mh)
-        .attr("aria-label", "Cartogramma della quota di ogni provincia sull'export italiano nel primo semestre 2026: prima " + rank[0].n + " con il " + qp(rank[0].q) + ", le prime dieci fanno il " + fmt(top10 * 100, 0) + "%");
+        .attr("aria-label", "Cartogramma della quota di ogni provincia sull'export italiano nel primo semestre 2026, colorato per variazione sul 2025 (cresce in " + up.length + " province su " + comp.length + "): prima " + rank[0].n + " con il " + qp(rank[0].q) + ", le prime dieci fanno il " + fmt(top10 * 100, 0) + "%");
       msvg.selectAll("path.ita").data(GEO.features).join("path").attr("class", "ita").attr("d", upath)
         .attr("transform", "scale(" + k + ") translate(" + (-BX0) + "," + (-BY0) + ")");
       paths = msvg.selectAll("g.pv").data(nodes, function (d) { return d.p.c; }).join(function (en) {
@@ -207,9 +206,9 @@
         })
         .on("pointerleave", function (e) { if (e.pointerType === "mouse") tip.hide(); })
         .on("click", function (e, d) { if (e.pointerType === "mouse") tip.hide(); choose(d.p.c, "play"); });
-      paths.select("circle").attr("r", function (d) { return d.r * k; }).style("fill", function (d) { return scol(d.p.q); });
+      paths.select("circle").attr("r", function (d) { return d.r * k; }).style("fill", function (d) { return col(d.p.v); });
       paths.each(function (d) {
-        var g = d3.select(this), rr = d.r * k, fs = Math.max(9, Math.min(13, rr * 0.42)), cl = txt(scol(d.p.q));
+        var g = d3.select(this), rr = d.r * k, fs = Math.max(9, Math.min(13, rr * 0.42)), cl = txt(col(d.p.v));
         var two = rr >= 15, one = rr >= 10;
         g.select(".sg").attr("class", "sg " + cl).style("font-size", fs + "px").attr("y", two ? -fs * 0.15 : fs * 0.35).text(one ? TILE[d.p.c] : "");
         g.select(".vq").attr("class", "vq " + cl).style("font-size", Math.max(9, fs - 1) + "px").attr("y", fs * 0.95).text(two ? tq(d.p.q) : "");
