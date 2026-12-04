@@ -37,6 +37,7 @@
 .tm .t-dk { fill: #1a1a1a; }
 .tm .t-lt { fill: #ffffff; }
 .r-note a { color: inherit; }
+.r-how { font-size: 14px; line-height: 1.45; font-weight: 600; color: var(--ink); margin: 8px 0 0; }
 .keyrow { margin-top: 20px; }
 .k-head { font-size: 12px; font-weight: 600; color: var(--ink); margin: 0 0 6px; }
 .ckey { margin: 0; }
@@ -48,8 +49,9 @@
 <body>
 <main class="radar">
   <header>
-    <h1 class="r-title" id="title">L'export delle province, settore per settore</h1>
-    <p class="r-sub" id="sub">Esportazioni nel primo semestre 2026 e variazione sul primo semestre 2025, valori correnti</p>
+    <h1 class="r-title" id="title">L'export delle province italiane</h1>
+    <p class="r-sub" id="sub">Così nel primo semestre 2026 a confronto con lo stesso periodo del 2025. Valori correnti</p>
+    <p class="r-how">Cerca la tua provincia nel menu a tendina o sulla mappa, clicca e scopri che cosa esporta</p>
   </header>
 
   <div class="ctl">
@@ -122,8 +124,6 @@
     list.forEach(function (p) { p.q = p.b / IT.b; });
     var rank = list.slice().sort(function (a, b) { return b.q - a.q; });
     var top10 = d3.sum(rank.slice(0, 10), function (p) { return p.q; });
-    d3.select("#title").text("Dieci province fanno il " + fmt(top10 * 100, 0) + "% dell'export italiano");
-    d3.select("#sub").text("Esportazioni nel primo semestre 2026 e variazione sul primo semestre 2025, valori correnti. In Italia " + mln(IT.b) + ", " + pv(IT.v) + "; l'export cresce in " + up.length + " province su " + comp.length);
 
 
     var opts = [{ c: "ITTOT", n: "Italia" }].concat(list.slice().sort(function (a, b) { return a.n.localeCompare(b.n, "it"); }));
