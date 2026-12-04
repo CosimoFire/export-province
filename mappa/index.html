@@ -35,6 +35,10 @@
 :root[data-theme="dark"] .tm .t-k4, :root[data-theme="dark"] .tm .t-k5 { fill: #ffffff; }
 :root[data-theme="dark"] .tm .t-k0, :root[data-theme="dark"] .tm .t-k6, :root[data-theme="dark"] .tm .t-nc { fill: #121212; }
 .r-note a { color: inherit; }
+.keys { display: grid; grid-template-columns: 44% 1fr; gap: 24px; margin-top: 14px; }
+.keys .r-key { margin-top: 4px; }
+.k-head { font-size: 12px; font-weight: 600; color: var(--ink); margin: 0; }
+@media (max-width: 619px) { .keys { grid-template-columns: 1fr; gap: 10px; } }
 </style>
 </head>
 <body>
@@ -51,17 +55,20 @@
 
   <div class="duo" id="duo">
     <div id="mapbox">
-      <p class="p-head">Variazione dell'export</p>
-      <p class="p-sub">1° semestre 2026 su 1° semestre 2025</p>
+      <p class="p-head">Peso sull'export italiano</p>
+      <p class="p-sub">Quota della provincia, 1° semestre 2026</p>
     </div>
     <div id="tmbox">
       <p class="p-head" id="tm-head"></p>
       <p class="p-sub" id="tm-sub"></p>
     </div>
   </div>
-  <div class="r-key" id="key"></div>
+  <div class="keys">
+    <div><p class="k-head">Mappa: quota sull'export italiano</p><div class="r-key" id="key-map"></div></div>
+    <div><p class="k-head">Settori: variazione sul 1° semestre 2025</p><div class="r-key" id="key"></div></div>
+  </div>
 
-  <p class="r-note">Nella mappa il colore indica la variazione dell'export totale della provincia. Nella treemap ogni rettangolo è un settore: l'area è il peso sull'export del primo semestre 2026, il colore la variazione rispetto allo stesso periodo del 2025. Settori: sottosezioni Ateco 2007 (nomi abbreviati). Dati provvisori, non destagionalizzati. Il dato Italia comprende l'export non attribuito a una provincia. In Sardegna il nuovo assetto delle province parte dal 2026 e non ha un confronto con il 2025.</p>
+  <p class="r-note">Nella mappa il colore indica la quota della provincia sull'export italiano del primo semestre 2026; toccandola si apre la composizione per settore. Nella treemap ogni rettangolo è un settore: l'area è il peso sull'export del primo semestre 2026, il colore la variazione rispetto allo stesso periodo del 2025. Settori: sottosezioni Ateco 2007 (nomi abbreviati). Dati provvisori, non destagionalizzati. Il dato Italia comprende l'export non attribuito a una provincia. In Sardegna il nuovo assetto delle province parte dal 2026 e non ha un confronto con il 2025.</p>
   <p class="r-note">Dati Istat, <a href="https://esploradati.istat.it/coeweb/databrowser/" target="_blank" rel="noopener">Statistiche del commercio estero</a>; confini Istat al 1° gennaio 2026. <a href="../data/export_settori_province_1sem.csv" download>Scarica i dati</a>.</p>
 
   <footer class="r-foot"><span>Fonte: Istat</span><span>Elaborazione Radar – QN</span></footer>
@@ -77,6 +84,11 @@
   function cls(v) { return v == null || !isFinite(v) ? "nc" : "k" + d3.bisectRight(TH, v * 100); }
   function col(v) { var c = cls(v); return c === "nc" ? "var(--grey-3)" : COL[+c.slice(1)]; }
   function pv(v, d) { return v == null || !isFinite(v) ? "n.c." : (v > 0 ? "+" : "") + fmt(v * 100, d == null ? 1 : d) + "%"; }
+  var STH = [0.25, 0.5, 1, 2];
+  var SCOL = ["var(--blue-5)", "var(--blue-4)", "var(--blue-3)", "var(--blue-2)", "var(--blue-1)"];
+  var SLAB = ["meno dello 0,25%", "0,25–0,5%", "0,5–1%", "1–2%", "oltre il 2%"];
+  function qp(q) { return q < 0.0001 ? "meno dello 0,01%" : R.pct(q, q < 0.01 ? 2 : 1); }
+  function scol(q) { return SCOL[d3.bisectRight(STH, q * 100)]; }
   function mln(v) { return v >= 1000 ? fmt(v / 1000, 1) + " mld €" : fmt(v, v >= 10 ? 0 : 1) + " mln €"; }
 
   Promise.all([R.loadCSV("../data/export_settori_province_1sem.csv"), d3.json("../data/province.geojson")]).then(function (res) {
@@ -96,8 +108,12 @@
     var IT = P.get("ITTOT"), list = Array.from(P.values()).filter(function (p) { return p.c !== "ITTOT"; });
     var comp = list.filter(function (p) { return p.ok; }), up = comp.filter(function (p) { return p.v > 0; });
 
-    d3.select("#title").text("L'export cresce in " + up.length + " province su " + comp.length);
-    d3.select("#sub").text("Esportazioni nel primo semestre 2026 e variazione sul primo semestre 2025, valori correnti. In Italia " + pv(IT.v) + ", a " + mln(IT.b));
+    list.forEach(function (p) { p.q = p.b / IT.b; });
+    var rank = list.slice().sort(function (a, b) { return b.q - a.q; });
+    var top10 = d3.sum(rank.slice(0, 10), function (p) { return p.q; });
+    d3.select("#title").text("Dieci province fanno il " + fmt(top10 * 100, 0) + "% dell'export italiano");
+    d3.select("#sub").text("Esportazioni nel primo semestre 2026 e variazione sul primo semestre 2025, valori correnti. In Italia " + mln(IT.b) + ", " + pv(IT.v) + "; l'export cresce in " + up.length + " province su " + comp.length);
+    d3.select("#key-map").html(SCOL.map(function (c, i) { return '<span><i class="sw" style="background:' + c + '"></i>' + SLAB[i] + "</span>"; }).join(""));
 
     var opts = [{ c: "ITTOT", n: "Italia" }].concat(list.slice().sort(function (a, b) { return a.n.localeCompare(b.n, "it"); }));
     d3.select("#prov").selectAll("option").data(opts).join("option").attr("value", function (d) { return d.c; }).text(function (d) { return d.n; });
@@ -128,16 +144,16 @@
       var mh = Math.round(Math.min(mw * 1.17, 640));
       var proj = d3.geoIdentity().reflectY(true).fitSize([mw, mh], geo), path = d3.geoPath(proj);
       msvg.attr("width", mw).attr("height", mh)
-        .attr("aria-label", "Mappa della variazione dell'export nel primo semestre 2026: cresce in " + up.length + " province su " + comp.length);
+        .attr("aria-label", "Mappa della quota di ogni provincia sull'export italiano nel primo semestre 2026: prima " + rank[0].n + " con il " + qp(rank[0].q) + ", le prime dieci fanno il " + fmt(top10 * 100, 0) + "%");
       paths = msvg.selectAll("path").data(geo.features, function (f) { return f.properties.c; }).join("path")
         .attr("d", path)
-        .style("fill", function (f) { var p = P.get(f.properties.c); return p ? col(p.v) : "var(--grey-5)"; })
+        .style("fill", function (f) { var p = P.get(f.properties.c); return p ? scol(p.q) : "var(--grey-5)"; })
         .on("pointerenter pointermove", function (e, f) {
           var p = P.get(f.properties.c); if (!p) return;
           var xy = at(e);
-          tip.show(R.tipHTML({ title: p.n, value: pv(p.v), unit: "sul 1° sem. 2025",
-            rows: [["Export 1° sem. 2026", mln(p.b)], ["Export 1° sem. 2025", p.ok ? mln(p.a) : "n.c."], ["Primo settore", p.top.n + " (" + R.pct(p.top.b / p.b) + ")"]],
-            note: p.ok ? "Clicca per vedere i settori" : "Nuovo assetto territoriale dal 2026: nessun confronto con il 2025" }), xy[0], xy[1]);
+          tip.show(R.tipHTML({ title: p.n, value: qp(p.q), unit: "dell'export italiano",
+            rows: [["Export 1° sem. 2026", mln(p.b)], ["Variazione sul 1° sem. 2025", p.ok ? pv(p.v) : "n.c."], ["Posizione", (rank.indexOf(p) + 1) + "ª su " + rank.length], ["Primo settore", p.top.n + " (" + R.pct(p.top.b / p.b) + ")"]],
+            note: p.ok ? "Tocca per vedere i settori" : "Nuovo assetto territoriale dal 2026: nessun confronto con il 2025" }), xy[0], xy[1]);
         })
         .on("pointerleave", function (e) { if (e.pointerType === "mouse") tip.hide(); })
         .on("click", function (e, f) { if (P.has(f.properties.c)) { if (e.pointerType === "mouse") tip.hide(); choose(f.properties.c, "play"); } });
@@ -148,7 +164,7 @@
     function drawTM(phase) {
       var p = P.get(sel), tw = tmbox.getBoundingClientRect().width;
       var th = R.isNarrow(W) ? Math.round(Math.min(tw * 0.95, 420)) : Math.max(320, (msvg.attr("height") | 0) - 4);
-      d3.select("#tm-head").text(p.n + ": " + mln(p.b) + (p.ok ? ", " + pv(p.v) : ""));
+      d3.select("#tm-head").text(p.n + ": " + mln(p.b) + (p.ok ? ", " + pv(p.v) : "") + (p.q != null ? " · " + qp(p.q) + " dell'Italia" : ""));
       d3.select("#tm-sub").text(p.ok ? "Settori per peso sull'export, colore per variazione" : "Settori per peso sull'export; confronto con il 2025 non disponibile");
       var root = d3.hierarchy({ children: p.s.filter(function (d) { return d.b > 0; }) }).sum(function (d) { return d.b || 0; }).sort(function (a, b) { return b.value - a.value; });
       d3.treemap().size([tw, th]).paddingInner(0).tile(d3.treemapSquarify.ratio(1.3)).round(true)(root);
