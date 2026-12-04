@@ -1,6 +1,6 @@
 # Export delle province per settore – Radar QN
 
-Mappa delle province colorata per quota sull'export italiano del primo semestre 2026; toccando una provincia si apre la treemap dei settori (area = peso sull'export 2026, colore = variazione sul primo semestre 2025).
+Cartogramma a cerchi delle province (posizione indicativa) colorato per quota sull'export italiano del primo semestre 2026; toccando un cerchio si apre la treemap dei settori (area = peso sull'export 2026, colore = variazione sul primo semestre 2025). Legende continue.
 
 - Dataviz: https://cosimofire.github.io/export-province/mappa/
 - Indice con snippet per il CMS: https://cosimofire.github.io/export-province/
