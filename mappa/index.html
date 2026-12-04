@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Export delle province per settore, primo semestre 2026 – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<style>
+.ctl { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 24px; align-items: flex-end; }
+.ctl label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
+.ctl__sel { flex: 1 1 260px; min-width: 0; }
+.ctl select, .ctl button { font: 500 14px var(--sans); color: var(--ink); background: var(--tip-bg); border: 1px solid var(--rule); border-radius: 2px; height: 34px; padding: 0 10px; cursor: pointer; }
+.ctl select { width: 100%; }
+.ctl button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: var(--on-dark); }
+.duo { display: grid; grid-template-columns: 44% 1fr; gap: 24px; margin-top: 20px; position: relative; }
+#mapbox, #tmbox { min-width: 0; }
+@media (max-width: 619px) { .duo { grid-template-columns: 1fr; gap: 12px; } }
+.p-head { font-weight: 700; font-size: 15px; color: var(--ink); margin: 0 0 2px; }
+.p-sub { font-size: 13px; color: var(--ink-2); margin: 0 0 10px; min-height: 1.3em; }
+.map path { stroke: var(--bg); stroke-width: .6; cursor: pointer; }
+.map path.is-sel { stroke: var(--ink); stroke-width: 1.8; }
+.tm rect { stroke: var(--bg); stroke-width: 1.5; }
+.tm text { font-family: var(--sans); pointer-events: none; }
+.tm .n { font-size: 12px; font-weight: 600; }
+.tm .v { font-size: 11px; font-variant-numeric: tabular-nums; }
+/* testo leggibile su ogni classe di colore, nei due temi */
+.tm .t-k0, .tm .t-k1, .tm .t-k5, .tm .t-k6, .tm .t-nc { fill: #ffffff; }
+.tm .t-k2, .tm .t-k3, .tm .t-k4 { fill: #1a1a1a; }
+:root[data-theme="dark"] .tm .t-k1, :root[data-theme="dark"] .tm .t-k2, :root[data-theme="dark"] .tm .t-k3,
+:root[data-theme="dark"] .tm .t-k4, :root[data-theme="dark"] .tm .t-k5 { fill: #ffffff; }
+:root[data-theme="dark"] .tm .t-k0, :root[data-theme="dark"] .tm .t-k6, :root[data-theme="dark"] .tm .t-nc { fill: #121212; }
+.r-note a { color: inherit; }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title" id="title">L'export delle province, settore per settore</h1>
+    <p class="r-sub" id="sub">Esportazioni nel primo semestre 2026 e variazione sul primo semestre 2025, valori correnti</p>
+  </header>
+
+  <div class="ctl">
+    <div class="ctl__sel"><label for="prov">Scegli una provincia o toccala sulla mappa</label><select id="prov"></select></div>
+    <div><button id="it" aria-pressed="true">Italia</button></div>
+  </div>
+
+  <div class="duo" id="duo">
+    <div id="mapbox">
+      <p class="p-head">Variazione dell'export</p>
+      <p class="p-sub">1° semestre 2026 su 1° semestre 2025</p>
+    </div>
+    <div id="tmbox">
+      <p class="p-head" id="tm-head"></p>
+      <p class="p-sub" id="tm-sub"></p>
+    </div>
+  </div>
+  <div class="r-key" id="key"></div>
+
+  <p class="r-note">Nella mappa il colore indica la variazione dell'export totale della provincia. Nella treemap ogni rettangolo è un settore: l'area è il peso sull'export del primo semestre 2026, il colore la variazione rispetto allo stesso periodo del 2025. Settori: sottosezioni Ateco 2007 (nomi abbreviati). Dati provvisori, non destagionalizzati. Il dato Italia comprende l'export non attribuito a una provincia. In Sardegna il nuovo assetto delle province parte dal 2026 e non ha un confronto con il 2025.</p>
+  <p class="r-note">Dati Istat, <a href="https://esploradati.istat.it/coeweb/databrowser/" target="_blank" rel="noopener">Statistiche del commercio estero</a>; confini Istat al 1° gennaio 2026. <a href="../data/export_settori_province_1sem.csv" download>Scarica i dati</a>.</p>
+
+  <footer class="r-foot"><span>Fonte: Istat</span><span>Elaborazione Radar – QN</span></footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var duo = document.getElementById("duo");
+  var TH = [-25, -10, -2, 2, 10, 25];
+  var COL = ["var(--red-2)", "var(--red-3)", "var(--red-4)", "var(--grey-5)", "var(--blue-4)", "var(--blue-3)", "var(--blue-2)"];
+  var LAB = ["meno di −25%", "da −25 a −10%", "da −10 a −2%", "da −2 a +2%", "da +2 a +10%", "da +10 a +25%", "oltre +25%"];
+  function cls(v) { return v == null || !isFinite(v) ? "nc" : "k" + d3.bisectRight(TH, v * 100); }
+  function col(v) { var c = cls(v); return c === "nc" ? "var(--grey-3)" : COL[+c.slice(1)]; }
+  function pv(v, d) { return v == null || !isFinite(v) ? "n.c." : (v > 0 ? "+" : "") + fmt(v * 100, d == null ? 1 : d) + "%"; }
+  function mln(v) { return v >= 1000 ? fmt(v / 1000, 1) + " mld €" : fmt(v, v >= 10 ? 0 : 1) + " mln €"; }
+
+  Promise.all([R.loadCSV("../data/export_settori_province_1sem.csv"), d3.json("../data/province.geojson")]).then(function (res) {
+    var geo = res[1], P = new Map();
+    res[0].forEach(function (r) {
+      var p = P.get(r.codice);
+      if (!p) P.set(r.codice, p = { c: r.codice, n: r.provincia, reg: r.regione, ok: r.confrontabile === "si", s: [] });
+      var a = p.ok ? R.num(r.export_1sem2025_mln) : null, b = R.num(r.export_1sem2026_mln);
+      p.s.push({ k: r.codice_settore, n: r.settore, full: r.settore_esteso, a: a, b: b, v: p.ok && a > 0 ? b / a - 1 : null });
+    });
+    P.forEach(function (p) {
+      p.b = d3.sum(p.s, function (d) { return d.b; });
+      p.a = p.ok ? d3.sum(p.s, function (d) { return d.a; }) : null;
+      p.v = p.ok ? p.b / p.a - 1 : null;
+      p.top = p.s.slice().sort(function (x, y) { return y.b - x.b; })[0];
+    });
+    var IT = P.get("ITTOT"), list = Array.from(P.values()).filter(function (p) { return p.c !== "ITTOT"; });
+    var comp = list.filter(function (p) { return p.ok; }), up = comp.filter(function (p) { return p.v > 0; });
+
+    d3.select("#title").text("L'export cresce in " + up.length + " province su " + comp.length);
+    d3.select("#sub").text("Esportazioni nel primo semestre 2026 e variazione sul primo semestre 2025, valori correnti. In Italia " + pv(IT.v) + ", a " + mln(IT.b));
+
+    var opts = [{ c: "ITTOT", n: "Italia" }].concat(list.slice().sort(function (a, b) { return a.n.localeCompare(b.n, "it"); }));
+    d3.select("#prov").selectAll("option").data(opts).join("option").attr("value", function (d) { return d.c; }).text(function (d) { return d.n; });
+
+    d3.select("#key").html(COL.map(function (c, i) { return '<span><i class="sw" style="background:' + c + '"></i>' + LAB[i] + "</span>"; }).join("") +
+      '<span><i class="sw" style="background:var(--grey-3)"></i>Non confrontabile</span>');
+
+    var sel = "ITTOT", W = 0, phase0 = "pre";
+    var mapbox = document.getElementById("mapbox"), tmbox = document.getElementById("tmbox");
+    var tip = R.tooltip(duo);
+    R.dismissOutside(duo, function () { tip.hide(); });
+    var msvg = d3.select(mapbox).append("svg").attr("class", "map").attr("role", "img");
+    var tsvg = d3.select(tmbox).append("svg").attr("class", "tm").attr("role", "img");
+    var paths;
+
+    function at(e) { return d3.pointer(e, duo); }
+
+    function choose(c, ph) {
+      sel = c;
+      document.getElementById("prov").value = c;
+      d3.select("#it").attr("aria-pressed", c === "ITTOT");
+      if (paths) { paths.classed("is-sel", function (f) { return f.properties.c === c; }); paths.filter(".is-sel").raise(); }
+      drawTM(ph || "static");
+    }
+
+    function drawMap() {
+      var mw = mapbox.getBoundingClientRect().width;
+      var mh = Math.round(Math.min(mw * 1.17, 640));
+      var proj = d3.geoIdentity().reflectY(true).fitSize([mw, mh], geo), path = d3.geoPath(proj);
+      msvg.attr("width", mw).attr("height", mh)
+        .attr("aria-label", "Mappa della variazione dell'export nel primo semestre 2026: cresce in " + up.length + " province su " + comp.length);
+      paths = msvg.selectAll("path").data(geo.features, function (f) { return f.properties.c; }).join("path")
+        .attr("d", path)
+        .style("fill", function (f) { var p = P.get(f.properties.c); return p ? col(p.v) : "var(--grey-5)"; })
+        .on("pointerenter pointermove", function (e, f) {
+          var p = P.get(f.properties.c); if (!p) return;
+          var xy = at(e);
+          tip.show(R.tipHTML({ title: p.n, value: pv(p.v), unit: "sul 1° sem. 2025",
+            rows: [["Export 1° sem. 2026", mln(p.b)], ["Export 1° sem. 2025", p.ok ? mln(p.a) : "n.c."], ["Primo settore", p.top.n + " (" + R.pct(p.top.b / p.b) + ")"]],
+            note: p.ok ? "Clicca per vedere i settori" : "Nuovo assetto territoriale dal 2026: nessun confronto con il 2025" }), xy[0], xy[1]);
+        })
+        .on("pointerleave", function (e) { if (e.pointerType === "mouse") tip.hide(); })
+        .on("click", function (e, f) { if (P.has(f.properties.c)) { if (e.pointerType === "mouse") tip.hide(); choose(f.properties.c, "play"); } });
+      paths.classed("is-sel", function (f) { return f.properties.c === sel; }).filter(".is-sel").raise();
+      return mh;
+    }
+
+    function drawTM(phase) {
+      var p = P.get(sel), tw = tmbox.getBoundingClientRect().width;
+      var th = R.isNarrow(W) ? Math.round(Math.min(tw * 0.95, 420)) : Math.max(320, (msvg.attr("height") | 0) - 4);
+      d3.select("#tm-head").text(p.n + ": " + mln(p.b) + (p.ok ? ", " + pv(p.v) : ""));
+      d3.select("#tm-sub").text(p.ok ? "Settori per peso sull'export, colore per variazione" : "Settori per peso sull'export; confronto con il 2025 non disponibile");
+      var root = d3.hierarchy({ children: p.s.filter(function (d) { return d.b > 0; }) }).sum(function (d) { return d.b || 0; }).sort(function (a, b) { return b.value - a.value; });
+      d3.treemap().size([tw, th]).paddingInner(0).tile(d3.treemapSquarify.ratio(1.3)).round(true)(root);
+      var top3 = root.leaves().slice(0, 3).map(function (l) { return l.data.n + " " + R.pct(l.data.b / p.b); }).join(", ");
+      tsvg.attr("width", tw).attr("height", th).attr("aria-label", "Treemap dei settori dell'export di " + p.n + ": " + top3);
+      var g = tsvg.selectAll("g").data(root.leaves(), function (d) { return d.data.k; }).join(function (en) {
+        var gg = en.append("g"); gg.append("rect"); gg.append("text").attr("class", "n"); gg.append("text").attr("class", "v"); return gg;
+      });
+      g.on("pointerenter pointermove", function (e, d) {
+          var s = d.data, xy = at(e);
+          tip.show(R.tipHTML({ title: s.full, value: mln(s.b), unit: "1° sem. 2026",
+            rows: [["Quota sull'export di " + p.n, R.pct(s.b / p.b)], ["1° sem. 2025", p.ok ? mln(s.a) : "n.c."], ["Variazione", s.a === 0 ? "nuovo flusso" : pv(s.v)]],
+            note: p.ok ? null : "Nuovo assetto territoriale dal 2026" }), xy[0], xy[1]);
+          g.select("rect").style("opacity", function (x) { return x === d ? 1 : 0.28; });
+        })
+        .on("pointerleave", function (e) { g.select("rect").style("opacity", 1); if (e.pointerType === "mouse") tip.hide(); });
+      g.select("rect")
+        .style("fill", function (d) { return col(d.data.v); });
+      g.each(function (d) {
+        var w = d.x1 - d.x0, h = d.y1 - d.y0, k = "t-" + cls(d.data.v), gg = d3.select(this);
+        var show = w > 58 && h > 34;
+        gg.select(".n").attr("class", "n " + k).attr("x", d.x0 + 6).attr("y", d.y0 + 16)
+          .text(show ? d.data.n : "").each(function () { if (show) R.wrap(d3.select(this), w - 10, 1.1); });
+        if (show) gg.select(".n").selectAll("tspan").each(function () { if (this.getComputedTextLength() > w - 10) show = false; });
+        if (show && d.y0 + 16 + (gg.select(".n").selectAll("tspan").size() - 1) * 13.2 > d.y1 - 4) show = false;
+        if (!show) gg.select(".n").text("");
+        var lines = gg.select(".n").selectAll("tspan").size() || 1;
+        var vy = d.y0 + 16 + lines * 13.5;
+        var vshow = show && vy + 2 < d.y1;
+        gg.select(".v").attr("class", "v " + k).attr("x", d.x0 + 6).attr("y", vy)
+          .text(vshow ? R.pct(d.data.b / p.b) + (p.ok && d.data.a > 0 ? " · " + pv(d.data.v, Math.abs(d.data.v) < 1 ? 1 : 0) : "") : "");
+        var vt = gg.select(".v").node();
+        if (vt.textContent && vt.getComputedTextLength() > w - 10) { vt.textContent = R.pct(d.data.b / p.b); if (vt.getComputedTextLength() > w - 10) vt.textContent = ""; }
+      });
+      R.enter(g.select("rect"), phase,
+        function (s) { s.attr("x", function (d) { return (d.x0 + d.x1) / 2; }).attr("y", function (d) { return (d.y0 + d.y1) / 2; }).attr("width", 0).attr("height", 0); },
+        function (s) { s.attr("x", function (d) { return d.x0; }).attr("y", function (d) { return d.y0; }).attr("width", function (d) { return d.x1 - d.x0; }).attr("height", function (d) { return d.y1 - d.y0; }); });
+      R.enter(g.selectAll("text"), phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, phase === "play" ? 300 : 0);
+      R.scheduleHeight();
+    }
+
+    d3.select("#prov").on("change", function () { choose(this.value, "play"); });
+    d3.select("#it").on("click", function () { choose("ITTOT", "play"); });
+    R.responsive(duo, function (w, phase) { W = w; tip.hide(); drawMap(); drawTM(phase); });
+  }).catch(function (e) { R.fail(duo, e); });
+})();
+</script>
+</body>
+</html>
